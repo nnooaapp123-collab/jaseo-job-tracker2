@@ -35,6 +35,8 @@ interface BankAccount {
   orderIncome: number;
   manualIn: number;
   manualOut: number;
+  financialIn: number;
+  financialOut: number;
 }
 
 interface LedgerEntry {
@@ -44,7 +46,7 @@ interface LedgerEntry {
   amount: number;
   description: string;
   date: string;
-  source: "order" | "manual";
+  source: "order" | "manual" | "financial";
   runningBalance: number;
 }
 
@@ -367,8 +369,8 @@ function LedgerPanel({
         {[
           { label: "Saldo",          value: account.balance,        color: account.balance >= 0 ? "text-emerald-600" : "text-red-600" },
           { label: "Saldo Awal",     value: account.initialBalance, color: "text-muted-foreground" },
-          { label: "Total Masuk",    value: account.orderIncome + account.manualIn, color: "text-emerald-600" },
-          { label: "Total Keluar",   value: account.manualOut,      color: "text-red-500" },
+          { label: "Total Masuk",    value: account.orderIncome + account.manualIn + account.financialIn, color: "text-emerald-600" },
+          { label: "Total Keluar",   value: account.manualOut + account.financialOut,      color: "text-red-500" },
         ].map(s => (
           <div key={s.label} className="rounded-lg border bg-card px-3 py-2">
             <p className="text-xs text-muted-foreground">{s.label}</p>
@@ -382,6 +384,10 @@ function LedgerPanel({
         <span>Dari order: <span className="font-medium text-emerald-600">{fmt(account.orderIncome)}</span></span>
         <span>·</span>
         <span>Masuk manual: <span className="font-medium text-emerald-600">{fmt(account.manualIn)}</span></span>
+        <span>·</span>
+        <span>Transaksi keuangan masuk: <span className="font-medium text-emerald-600">{fmt(account.financialIn)}</span></span>
+        <span>·</span>
+        <span>Transaksi keuangan keluar: <span className="font-medium text-red-500">{fmt(account.financialOut)}</span></span>
       </div>
 
       {/* Filter + tombol tambah */}
@@ -439,8 +445,12 @@ function LedgerPanel({
                     {new Date(entry.date).toLocaleDateString("id-ID", { day: "numeric", month: "short", year: "numeric" })}
                   </span>
                   <Badge variant="outline" className={cn("text-xs px-1.5 py-0 shrink-0",
-                    entry.source === "order" ? "border-blue-400 text-blue-600" : "border-slate-400 text-slate-600")}>
-                    {entry.source === "order" ? "order" : "manual"}
+                    entry.source === "order"
+                      ? "border-blue-400 text-blue-600"
+                      : entry.source === "financial"
+                        ? "border-violet-400 text-violet-600"
+                        : "border-slate-400 text-slate-600")}>
+                    {entry.source === "order" ? "order" : entry.source === "financial" ? "keuangan" : "manual"}
                   </Badge>
                   <span className={cn("ml-auto text-xs font-semibold whitespace-nowrap", entry.type === "in" ? "text-emerald-600" : "text-red-500")}>
                     {entry.type === "in" ? "+" : "-"}{fmt(entry.amount)}
@@ -543,8 +553,8 @@ export default function RekeningPage() {
   };
 
   const totalBalance = accounts.reduce((s, a) => s + a.balance, 0);
-  const totalIn = accounts.reduce((s, a) => s + a.orderIncome + a.manualIn, 0);
-  const totalOut = accounts.reduce((s, a) => s + a.manualOut, 0);
+  const totalIn = accounts.reduce((s, a) => s + a.orderIncome + a.manualIn + a.financialIn, 0);
+  const totalOut = accounts.reduce((s, a) => s + a.manualOut + a.financialOut, 0);
 
   return (
     <div className="p-4 sm:p-6 space-y-6 max-w-5xl mx-auto">

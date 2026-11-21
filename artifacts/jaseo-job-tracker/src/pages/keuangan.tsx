@@ -43,6 +43,15 @@ interface Transaction {
   isAuto: boolean;
   referenceId?: number | null;
   referenceType?: string | null;
+  bankAccountId?: number | null;
+  bankAccountName?: string | null;
+}
+
+interface BankAccountOption {
+  id: number;
+  name: string;
+  accountNumber: string | null;
+  isActive: boolean;
 }
 
 interface Summary {
@@ -250,6 +259,7 @@ interface FormState {
   amount: string;
   description: string;
   date: string;
+  bankAccountId: string;
 }
 
 const emptyForm = (): FormState => ({
@@ -258,6 +268,7 @@ const emptyForm = (): FormState => ({
   amount: "",
   description: "",
   date: new Date().toLocaleDateString("sv"),
+  bankAccountId: "",
 });
 
 function TransactionForm({
@@ -282,11 +293,32 @@ function TransactionForm({
         amount: String(initial.amount),
         description: initial.description ?? "",
         date: initial.date,
+        bankAccountId: initial.bankAccountId ? String(initial.bankAccountId) : "",
       });
     } else {
       setForm(emptyForm());
     }
   }, [initial, open]);
+
+  const [bankAccounts, setBankAccounts] = useState<BankAccountOption[]>([]);
+  const [loadingBankAccounts, setLoadingBankAccounts] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    setLoadingBankAccounts(true);
+    fetch(`${base}/api/bank-accounts`, { credentials: "include" })
+      .then(async (res) => {
+        if (!res.ok) throw new Error("Gagal memuat rekening bank");
+        return await res.json() as BankAccountOption[];
+      })
+      .then((accounts) => { if (!cancelled) setBankAccounts(accounts); })
+      .catch((error: Error) => {
+        if (!cancelled) toast({ title: error.message, variant: "destructive" });
+      })
+      .finally(() => { if (!cancelled) setLoadingBankAccounts(false); });
+    return () => { cancelled = true; };
+  }, [open, base, toast]);
 
   const categories = allCategories
     .filter(c => c.type === form.type && !c.auto)
@@ -309,7 +341,14 @@ function TransactionForm({
         method,
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ type: form.type, category: form.category, amount, description: form.description, date: form.date }),
+        body: JSON.stringify({
+          type: form.type,
+          category: form.category,
+          amount,
+          description: form.description,
+          date: form.date,
+          bankAccountId: form.bankAccountId ? Number(form.bankAccountId) : null,
+        }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -379,6 +418,32 @@ function TransactionForm({
             {form.amount && (
               <p className="text-xs text-muted-foreground">{fmt(Number(form.amount))}</p>
             )}
+          </div>
+          <div className="grid gap-1.5">
+            <Label>Sumber Dana (Opsional)</Label>
+            <Select
+              value={form.bankAccountId || "outside-bank"}
+              onValueChange={value => setForm(f => ({ ...f, bankAccountId: value === "outside-bank" ? "" : value }))}
+              disabled={loadingBankAccounts}
+            >
+              <SelectTrigger data-testid="select-transaction-bank">
+                <SelectValue placeholder={loadingBankAccounts ? "Memuat rekening..." : "Pilih sumber dana"} />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="outside-bank">Di luar rekening bank</SelectItem>
+                {bankAccounts
+                  .filter(account => account.isActive || String(account.id) === form.bankAccountId)
+                  .map(account => (
+                    <SelectItem key={account.id} value={String(account.id)}>
+                      {account.name}{account.accountNumber ? ` · ${account.accountNumber}` : ""}
+                      {!account.isActive ? " · Nonaktif" : ""}
+                    </SelectItem>
+                  ))}
+              </SelectContent>
+            </Select>
+            <p className="text-xs text-muted-foreground">
+              Jika rekening dipilih, saldo dan mutasi rekening akan mengikuti transaksi ini.
+            </p>
           </div>
           <div className="grid gap-1.5">
             <Label>Tanggal</Label>
@@ -821,6 +886,11 @@ export default function KeuanganPage() {
                         </Badge>
                         {tx.isAuto && (
                           <Badge variant="secondary" className="text-xs px-1.5 py-0">otomatis</Badge>
+                        )}
+                        {tx.bankAccountName && (
+                          <Badge variant="secondary" className="text-xs px-1.5 py-0" data-testid={`badge-transaction-bank-${tx._id ?? tx.id}`}>
+                            Bank: {tx.bankAccountName}
+                          </Badge>
                         )}
                       </div>
                       <div className="flex items-center justify-between">

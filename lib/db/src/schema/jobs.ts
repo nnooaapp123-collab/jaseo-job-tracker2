@@ -176,6 +176,7 @@ export const financialsTable = pgTable("financials", {
   date: text("date").notNull(),           // yyyy-MM-dd
   referenceId: integer("reference_id"),
   referenceType: text("reference_type"),  // 'order' | 'savings'
+  bankAccountId: integer("bank_account_id").references(() => companyBankAccountsTable.id),
   createdBy: integer("created_by").references(() => usersTable.id),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });

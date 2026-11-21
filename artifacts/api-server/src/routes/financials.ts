@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { db, financialsTable, articleOrdersTable, monthlySavingsTable, usersTable, jobsTable, writersTable, customersTable, financialCategoriesTable } from "@workspace/db";
+import { db, financialsTable, articleOrdersTable, monthlySavingsTable, usersTable, jobsTable, writersTable, customersTable, financialCategoriesTable, companyBankAccountsTable } from "@workspace/db";
 import { eq, and, gte, lte, asc, desc, sql, ne } from "drizzle-orm";
 import { z } from "zod";
 
@@ -546,6 +546,10 @@ router.get("/financials", async (req, res) => {
   if (category && category !== "all") conditions.push(eq(financialsTable.category, category));
   if (conditions.length) manualQ = manualQ.where(and(...conditions));
   const manualRows = await manualQ.orderBy(desc(financialsTable.date));
+  const bankAccounts = await db
+    .select({ id: companyBankAccountsTable.id, name: companyBankAccountsTable.name })
+    .from(companyBankAccountsTable);
+  const bankNameById = new Map(bankAccounts.map(account => [account.id, account.name]));
 
   const incomeCategories = INCOME_CATEGORIES.map(c => c.key);
   const expenseCategories = EXPENSE_CATEGORIES.map(c => c.key);
@@ -562,6 +566,8 @@ router.get("/financials", async (req, res) => {
     isAuto: false,
     referenceId: r.referenceId,
     referenceType: r.referenceType,
+    bankAccountId: r.bankAccountId,
+    bankAccountName: r.bankAccountId === null ? null : bankNameById.get(r.bankAccountId) ?? null,
     createdAt: r.createdAt,
   }));
 
@@ -704,6 +710,7 @@ const createSchema = z.object({
   amount: z.number().int().min(0),
   description: z.string().optional(),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  bankAccountId: z.number().int().positive().nullable().optional(),
 });
 
 router.post("/financials", async (req, res) => {
@@ -713,12 +720,26 @@ router.post("/financials", async (req, res) => {
   const parsed = createSchema.safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ error: parsed.error.issues[0]?.message }); return; }
 
+  let bankAccountName: string | null = null;
+  if (parsed.data.bankAccountId != null) {
+    const [account] = await db
+      .select({ name: companyBankAccountsTable.name, isActive: companyBankAccountsTable.isActive })
+      .from(companyBankAccountsTable)
+      .where(eq(companyBankAccountsTable.id, parsed.data.bankAccountId));
+    if (!account || !account.isActive) {
+      res.status(400).json({ error: "Pilih rekening bank aktif atau pilih sumber di luar rekening bank" });
+      return;
+    }
+    bankAccountName = account.name;
+  }
+
   const [row] = await db.insert(financialsTable).values({
     ...parsed.data,
+    bankAccountId: parsed.data.bankAccountId ?? null,
     createdBy: userId,
   }).returning();
 
-  res.json({ ok: true, data: { ...row, id: `manual_${row.id}`, _id: row.id, isAuto: false } });
+  res.json({ ok: true, data: { ...row, bankAccountName, id: `manual_${row.id}`, _id: row.id, isAuto: false } });
 });
 
 // ─── PUT /api/financials/:id ──────────────────────────────────────────────────
@@ -728,6 +749,7 @@ const updateSchema = z.object({
   amount: z.number().int().min(0).optional(),
   description: z.string().optional(),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  bankAccountId: z.number().int().positive().nullable().optional(),
 });
 
 router.put("/financials/:id", async (req, res) => {
@@ -738,13 +760,31 @@ router.put("/financials/:id", async (req, res) => {
   const parsed = updateSchema.safeParse(req.body);
   if (!parsed.success) { res.status(400).json({ error: parsed.error.issues[0]?.message }); return; }
 
+  const [existing] = await db.select().from(financialsTable).where(eq(financialsTable.id, id));
+  if (!existing) { res.status(404).json({ error: "Tidak ditemukan" }); return; }
+  const nextBankAccountId = parsed.data.bankAccountId === undefined
+    ? existing.bankAccountId
+    : parsed.data.bankAccountId;
+  let bankAccountName: string | null = null;
+  if (nextBankAccountId !== null) {
+    const [account] = await db
+      .select({ name: companyBankAccountsTable.name, isActive: companyBankAccountsTable.isActive })
+      .from(companyBankAccountsTable)
+      .where(eq(companyBankAccountsTable.id, nextBankAccountId));
+    if (!account || (!account.isActive && existing.bankAccountId !== nextBankAccountId)) {
+      res.status(400).json({ error: "Pilih rekening bank aktif atau pilih sumber di luar rekening bank" });
+      return;
+    }
+    bankAccountName = account.name;
+  }
+
   const [row] = await db.update(financialsTable)
     .set(parsed.data)
     .where(eq(financialsTable.id, id))
     .returning();
 
   if (!row) { res.status(404).json({ error: "Tidak ditemukan" }); return; }
-  res.json({ ok: true, data: row });
+  res.json({ ok: true, data: { ...row, bankAccountName } });
 });
 
 // ─── DELETE /api/financials/:id ───────────────────────────────────────────────

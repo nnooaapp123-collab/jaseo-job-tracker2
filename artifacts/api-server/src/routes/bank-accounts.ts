@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { db, companyBankAccountsTable, bankLedgerEntriesTable, articleOrdersTable, usersTable } from "@workspace/db";
+import { db, companyBankAccountsTable, bankLedgerEntriesTable, articleOrdersTable, usersTable, financialsTable } from "@workspace/db";
 import { eq, and, gte, lte, asc, desc, sql, ilike } from "drizzle-orm";
 import { z } from "zod";
 
@@ -36,13 +36,32 @@ async function computeBalance(account: { id: number; name: string; initialBalanc
     .from(bankLedgerEntriesTable)
     .where(and(eq(bankLedgerEntriesTable.bankAccountId, account.id), eq(bankLedgerEntriesTable.type, "out")));
 
+  const [financialIn] = await db
+    .select({ total: sql<string>`COALESCE(SUM(amount), 0)` })
+    .from(financialsTable)
+    .where(and(eq(financialsTable.bankAccountId, account.id), eq(financialsTable.type, "income")));
+
+  const [financialOut] = await db
+    .select({ total: sql<string>`COALESCE(SUM(amount), 0)` })
+    .from(financialsTable)
+    .where(and(eq(financialsTable.bankAccountId, account.id), eq(financialsTable.type, "expense")));
+
   const balance =
     account.initialBalance +
     Number(orderIncome?.total ?? 0) +
     Number(manualIn?.total ?? 0) -
-    Number(manualOut?.total ?? 0);
+    Number(manualOut?.total ?? 0) +
+    Number(financialIn?.total ?? 0) -
+    Number(financialOut?.total ?? 0);
 
-  return { orderIncome: Number(orderIncome?.total ?? 0), manualIn: Number(manualIn?.total ?? 0), manualOut: Number(manualOut?.total ?? 0), balance };
+  return {
+    orderIncome: Number(orderIncome?.total ?? 0),
+    manualIn: Number(manualIn?.total ?? 0),
+    manualOut: Number(manualOut?.total ?? 0),
+    financialIn: Number(financialIn?.total ?? 0),
+    financialOut: Number(financialOut?.total ?? 0),
+    balance,
+  };
 }
 
 // ─── GET /api/bank-accounts ───────────────────────────────────────────────────
@@ -56,8 +75,8 @@ router.get("/bank-accounts", async (req, res) => {
 
   const result = await Promise.all(
     accounts.map(async (acc) => {
-      const { orderIncome, manualIn, manualOut, balance } = await computeBalance(acc);
-      return { ...acc, orderIncome, manualIn, manualOut, balance };
+      const { orderIncome, manualIn, manualOut, financialIn, financialOut, balance } = await computeBalance(acc);
+      return { ...acc, orderIncome, manualIn, manualOut, financialIn, financialOut, balance };
     })
   );
 
@@ -117,6 +136,17 @@ router.delete("/bank-accounts/:id", async (req, res) => {
   if (!(await requireAdmin(req, res))) return;
 
   const id = Number(req.params.id);
+  const [linkedFinancial] = await db
+    .select({ id: financialsTable.id })
+    .from(financialsTable)
+    .where(eq(financialsTable.bankAccountId, id))
+    .limit(1);
+  if (linkedFinancial) {
+    res.status(409).json({
+      error: "Rekening masih dipakai transaksi keuangan. Ubah sumber dana transaksi tersebut sebelum menghapus rekening.",
+    });
+    return;
+  }
   await db.delete(companyBankAccountsTable).where(eq(companyBankAccountsTable.id, id));
   res.json({ ok: true });
 });
@@ -182,9 +212,34 @@ router.get("/bank-accounts/:id/ledger", async (req, res) => {
     source:      "manual" as const,
   }));
 
+  const financialConditions = [eq(financialsTable.bankAccountId, id)];
+  if (from) financialConditions.push(gte(financialsTable.date, from));
+  if (to) financialConditions.push(lte(financialsTable.date, to));
+  const financialRows = await db
+    .select({
+      id: financialsTable.id,
+      type: financialsTable.type,
+      amount: financialsTable.amount,
+      description: financialsTable.description,
+      category: financialsTable.category,
+      date: financialsTable.date,
+    })
+    .from(financialsTable)
+    .where(and(...financialConditions))
+    .orderBy(desc(financialsTable.date));
+  const financialEntries = financialRows.map(entry => ({
+    id: `financial_${entry.id}`,
+    _id: entry.id,
+    type: (entry.type === "income" ? "in" : "out") as "in" | "out",
+    amount: Number(entry.amount ?? 0),
+    description: entry.description || entry.category,
+    date: entry.date,
+    source: "financial" as const,
+  }));
+
   // Gabung dan urutkan by date+id asc untuk running balance yang deterministik
   // (entri tanggal sama diurutkan by _id asc = urutan dibuat)
-  const sorted = [...orderEntries, ...manualEntries].sort((a, b) => {
+  const sorted = [...orderEntries, ...manualEntries, ...financialEntries].sort((a, b) => {
     const dateCmp = a.date.localeCompare(b.date);
     if (dateCmp !== 0) return dateCmp;
     return a._id - b._id;
@@ -201,10 +256,10 @@ router.get("/bank-accounts/:id/ledger", async (req, res) => {
   const all = [...sorted].reverse();
   const withBalance = all.map(e => ({ ...e, runningBalance: balanceMap[e.id] ?? 0 }));
 
-  const { balance, orderIncome, manualIn, manualOut } = await computeBalance(account);
+  const { balance, orderIncome, manualIn, manualOut, financialIn, financialOut } = await computeBalance(account);
 
   res.json({
-    account: { ...account, balance, orderIncome, manualIn, manualOut },
+    account: { ...account, balance, orderIncome, manualIn, manualOut, financialIn, financialOut },
     entries: withBalance,
   });
 });
