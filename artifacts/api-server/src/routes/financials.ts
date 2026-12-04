@@ -5,6 +5,11 @@ import { z } from "zod";
 
 const router = Router();
 
+router.use((_req, res, next) => {
+  res.setHeader("Cache-Control", "private, no-store, no-cache, must-revalidate");
+  next();
+});
+
 // ─── Kategori bawaan (hardcoded, tidak bisa dihapus) ─────────────────────────
 export const INCOME_CATEGORIES = [
   { key: "order_artikel",   label: "Order Artikel",   auto: true,  color: "#10b981" },

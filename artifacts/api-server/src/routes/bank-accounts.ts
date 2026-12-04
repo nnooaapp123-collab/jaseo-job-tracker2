@@ -5,6 +5,11 @@ import { z } from "zod";
 
 const router = Router();
 
+router.use((_req, res, next) => {
+  res.setHeader("Cache-Control", "private, no-store, no-cache, must-revalidate");
+  next();
+});
+
 // ─── Auth helper ──────────────────────────────────────────────────────────────
 async function requireAdmin(req: any, res: any): Promise<boolean> {
   const userId = (req.session as any)?.userId;

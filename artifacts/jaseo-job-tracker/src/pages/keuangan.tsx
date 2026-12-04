@@ -307,7 +307,7 @@ function TransactionForm({
     if (!open) return;
     let cancelled = false;
     setLoadingBankAccounts(true);
-    fetch(`${base}/api/bank-accounts`, { credentials: "include" })
+    fetch(`${base}/api/bank-accounts`, { credentials: "include", cache: "no-store" })
       .then(async (res) => {
         if (!res.ok) throw new Error("Gagal memuat rekening bank");
         return await res.json() as BankAccountOption[];
@@ -356,7 +356,23 @@ function TransactionForm({
         setLoading(false);
         return;
       }
-      toast({ title: isEdit ? "Transaksi diperbarui" : "Transaksi ditambahkan" });
+      const selectedAccount = bankAccounts.find(account => String(account.id) === form.bankAccountId);
+      const expectedBankAccountId = form.bankAccountId ? Number(form.bankAccountId) : null;
+      const savedBankAccountId = data?.data?.bankAccountId ?? null;
+      if (expectedBankAccountId !== null && Number(savedBankAccountId) !== expectedBankAccountId) {
+        toast({
+          title: "Transaksi tersimpan, tetapi rekening belum tertaut",
+          description: "Edit transaksi ini dan pilih kembali rekening sumber dana.",
+          variant: "destructive",
+        });
+      } else {
+        toast({
+          title: isEdit ? "Transaksi diperbarui" : "Transaksi ditambahkan",
+          description: selectedAccount
+            ? `${form.type === "income" ? "Saldo bertambah di" : "Saldo berkurang dari"} rekening ${selectedAccount.name}.`
+            : undefined,
+        });
+      }
       setLoading(false);
       onClose();
       onSaved();
@@ -578,7 +594,7 @@ export default function KeuanganPage() {
     setLoadingTx(true);
     setLoadingSum(true);
 
-    fetch(`${base}/api/financials${qs ? "?" + qs : ""}`, { credentials: "include" })
+    fetch(`${base}/api/financials${qs ? "?" + qs : ""}`, { credentials: "include", cache: "no-store" })
       .then(r => r.ok ? r.json() : [])
       .then(setTransactions)
       .catch(() => setTransactions([]))
@@ -588,7 +604,7 @@ export default function KeuanganPage() {
     if (filterYear && filterYear !== "all") sumParams.set("year", filterYear);
     if (filterMonth !== "all") sumParams.set("month", filterMonth);
 
-    fetch(`${base}/api/financials/summary?${sumParams.toString()}`, { credentials: "include" })
+    fetch(`${base}/api/financials/summary?${sumParams.toString()}`, { credentials: "include", cache: "no-store" })
       .then(r => r.ok ? r.json() : null)
       .then(setSummary)
       .catch(() => setSummary(null))

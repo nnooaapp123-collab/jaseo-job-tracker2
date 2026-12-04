@@ -337,7 +337,10 @@ function LedgerPanel({
       const params = new URLSearchParams();
       if (filterFrom) params.set("from", filterFrom);
       if (filterTo) params.set("to", filterTo);
-      const res = await fetch(`${BASE}/api/bank-accounts/${account.id}/ledger?${params}`, { credentials: "include" });
+      const res = await fetch(`${BASE}/api/bank-accounts/${account.id}/ledger?${params}`, {
+        credentials: "include",
+        cache: "no-store",
+      });
       if (res.ok) {
         const data = await res.json();
         setEntries(data.entries);
@@ -545,7 +548,7 @@ export default function RekeningPage() {
   const loadAccounts = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch(`${BASE}/api/bank-accounts`, { credentials: "include" });
+      const res = await fetch(`${BASE}/api/bank-accounts`, { credentials: "include", cache: "no-store" });
       if (res.ok) setAccounts(await res.json());
     } catch { /* silent */ }
     finally { setLoading(false); }
