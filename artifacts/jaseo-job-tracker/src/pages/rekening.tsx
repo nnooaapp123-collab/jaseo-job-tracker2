@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import {
   Landmark, Plus, Pencil, Trash2, Loader2, ChevronRight,
   ArrowDownLeft, ArrowUpRight, X, TrendingUp, Wallet,
@@ -370,17 +370,30 @@ function LedgerPanel({
   return (
     <div className="min-w-0 space-y-4">
       {/* Header ledger */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-lg font-bold flex items-center gap-2">
+      <div className="flex min-w-0 items-start justify-between gap-2">
+        <div className="min-w-0 flex-1">
+          <h2 className="flex items-center gap-2 truncate text-base font-bold sm:text-lg">
             <Landmark className="h-5 w-5 text-primary" />
             {account.name}
           </h2>
           {account.accountNumber && (
-            <p className="text-sm text-muted-foreground">{account.accountNumber}</p>
+            <p className="truncate text-sm text-muted-foreground">{account.accountNumber}</p>
           )}
         </div>
-        <Button variant="ghost" size="icon" onClick={onClose}><X className="h-5 w-5" /></Button>
+        <div className="flex shrink-0 items-center gap-1">
+          <Button
+            size="sm"
+            className="gap-1.5 whitespace-nowrap px-2.5 text-xs sm:px-3"
+            onClick={() => { setEditingEntry(null); setEntryFormOpen(true); }}
+            data-testid="button-add-bank-transaction"
+          >
+            <Plus className="h-4 w-4" />
+            Tambah Transaksi
+          </Button>
+          <Button variant="ghost" size="icon" onClick={onClose} aria-label="Tutup detail rekening">
+            <X className="h-5 w-5" />
+          </Button>
+        </div>
       </div>
 
       {/* Ringkasan saldo */}
@@ -411,7 +424,7 @@ function LedgerPanel({
         <span>Transaksi keuangan keluar: <span className="font-medium text-red-500">{fmt(account.financialOut)}</span></span>
       </div>
 
-      {/* Filter + tombol tambah */}
+      {/* Filter transaksi */}
       <div className="space-y-2">
         <div className="grid min-w-0 grid-cols-2 gap-2">
           <div className="min-w-0 space-y-1">
@@ -423,16 +436,13 @@ function LedgerPanel({
             <Input type="date" className="h-8 text-sm" value={filterTo} onChange={e => setFilterTo(e.target.value)} />
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          {(filterFrom || filterTo) && (
+        {(filterFrom || filterTo) && (
+          <div className="flex justify-end">
             <Button variant="outline" size="sm" className="gap-1.5 text-xs" onClick={() => { setFilterFrom(""); setFilterTo(""); }}>
               <X className="h-3 w-3" />Reset Filter
             </Button>
-          )}
-          <Button size="sm" className="ml-auto gap-1.5" onClick={() => { setEditingEntry(null); setEntryFormOpen(true); }}>
-            <Plus className="h-4 w-4" />Tambah Transaksi
-          </Button>
-        </div>
+          </div>
+        )}
       </div>
 
       {/* Tabel mutasi */}
@@ -530,6 +540,7 @@ export default function RekeningPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<BankAccount | null>(null);
   const [selected, setSelected] = useState<BankAccount | null>(null);
+  const selectedPanelRef = useRef<HTMLDivElement | null>(null);
 
   const loadAccounts = useCallback(async () => {
     setLoading(true);
@@ -557,6 +568,17 @@ export default function RekeningPage() {
       if (updated) setSelected(updated);
     }
   }, [accounts]);
+
+  useEffect(() => {
+    if (!selected) return;
+    const frame = window.requestAnimationFrame(() => {
+      selectedPanelRef.current?.scrollIntoView({
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+        block: "nearest",
+      });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [selected?.id]);
 
   const handleDelete = async (acc: BankAccount) => {
     if (!confirm(`Hapus rekening "${acc.name}"? Semua entri manual terkait juga akan dihapus.`)) return;
@@ -618,11 +640,8 @@ export default function RekeningPage() {
         </div>
       )}
 
-      {/* ── Two-panel layout (list + ledger) ── */}
-      <div className={cn(
-        "grid min-w-0 gap-4",
-        selected ? "grid-cols-1 2xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]" : "grid-cols-1",
-      )}>
+      {/* ── Daftar rekening dan detail mutasi ── */}
+      <div className="grid min-w-0 grid-cols-1 gap-4">
 
         {/* Daftar rekening */}
         <div className="min-w-0 space-y-3">
@@ -641,15 +660,15 @@ export default function RekeningPage() {
             </Card>
           ) : (
             accounts.slice().sort((a, b) => a.name.localeCompare(b.name, "id")).map(acc => (
-              <Card
-                key={acc.id}
-                className={cn(
-                  "cursor-pointer transition-all hover:shadow-md",
-                  selected?.id === acc.id ? "ring-2 ring-primary" : "",
-                )}
-                onClick={() => setSelected(s => s?.id === acc.id ? null : acc)}
-              >
-                <CardContent className="p-4">
+              <div key={acc.id} className="min-w-0 space-y-3">
+                <Card
+                  className={cn(
+                    "cursor-pointer transition-all hover:shadow-md",
+                    selected?.id === acc.id ? "ring-2 ring-primary" : "",
+                  )}
+                  onClick={() => setSelected(s => s?.id === acc.id ? null : acc)}
+                >
+                  <CardContent className="p-4">
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2">
@@ -672,12 +691,7 @@ export default function RekeningPage() {
                     </div>
                   </div>
 
-                  <div className={cn(
-                    "mt-3 grid min-w-0 gap-x-3 gap-y-4 border-t pt-3",
-                    selected
-                      ? "grid-cols-2 sm:grid-cols-3 2xl:grid-cols-2"
-                      : "grid-cols-2 sm:grid-cols-3 lg:grid-cols-5",
-                  )}>
+                  <div className="mt-3 grid min-w-0 grid-cols-2 gap-x-3 gap-y-4 border-t pt-3 sm:grid-cols-3 lg:grid-cols-5">
                     <div className="min-w-0 rounded-md bg-muted/40 px-3 py-2.5 sm:bg-transparent sm:px-0 sm:py-0">
                       <p className="text-xs text-muted-foreground">Saldo</p>
                       <p className={cn("break-words text-sm font-bold tabular-nums", acc.balance >= 0 ? "text-emerald-600" : "text-red-500")}>
@@ -712,24 +726,31 @@ export default function RekeningPage() {
                     </p>
                     <ChevronRight className={cn("h-4 w-4 text-muted-foreground transition-transform", selected?.id === acc.id ? "rotate-90" : "")} />
                   </div>
-                </CardContent>
-              </Card>
+                  </CardContent>
+                </Card>
+
+                {selected?.id === acc.id && (
+                  <div
+                    ref={selectedPanelRef}
+                    id={`rekening-ledger-${acc.id}`}
+                    className="scroll-mt-24"
+                    data-testid={`panel-rekening-ledger-${acc.id}`}
+                  >
+                    <Card className="min-w-0 border-primary/20 shadow-md">
+                      <CardContent className="min-w-0 p-3 sm:p-4">
+                        <LedgerPanel
+                          account={selected}
+                          onClose={() => setSelected(null)}
+                          onEntryAdded={refreshSelected}
+                        />
+                      </CardContent>
+                    </Card>
+                  </div>
+                )}
+              </div>
             ))
           )}
         </div>
-
-        {/* Panel ledger */}
-        {selected && (
-          <Card className="min-w-0 2xl:col-span-1">
-            <CardContent className="min-w-0 p-3 sm:p-4">
-              <LedgerPanel
-                account={selected}
-                onClose={() => setSelected(null)}
-                onEntryAdded={refreshSelected}
-              />
-            </CardContent>
-          </Card>
-        )}
       </div>
 
       {/* Dialogs */}
