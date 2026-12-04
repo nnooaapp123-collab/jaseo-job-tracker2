@@ -88,6 +88,7 @@ const createSchema = z.object({
   name:           z.string().min(1).max(60),
   accountNumber:  z.string().max(60).nullish(),
   initialBalance: z.number().int().min(0).default(0),
+  heldBalance:    z.number().int().min(0).default(0),
   notes:          z.string().max(200).nullish(),
 });
 
@@ -110,6 +111,7 @@ const updateSchema = z.object({
   name:           z.string().min(1).max(60).optional(),
   accountNumber:  z.string().max(60).nullish(),
   initialBalance: z.number().int().min(0).optional(),
+  heldBalance:    z.number().int().min(0).optional(),
   notes:          z.string().max(200).nullish(),
   isActive:       z.boolean().optional(),
 });

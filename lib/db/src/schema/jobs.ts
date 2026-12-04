@@ -203,6 +203,7 @@ export const companyBankAccountsTable = pgTable("company_bank_accounts", {
   name: text("name").notNull(),                  // e.g. "BCA", "Mandiri"
   accountNumber: text("account_number"),          // nomor rekening (opsional)
   initialBalance: integer("initial_balance").notNull().default(0),
+  heldBalance: integer("held_balance").notNull().default(0),
   notes: text("notes"),
   isActive: boolean("is_active").notNull().default(true),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

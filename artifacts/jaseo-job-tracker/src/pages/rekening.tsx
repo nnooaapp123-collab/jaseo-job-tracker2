@@ -28,6 +28,7 @@ interface BankAccount {
   name: string;
   accountNumber: string | null;
   initialBalance: number;
+  heldBalance: number;
   notes: string | null;
   isActive: boolean;
   createdAt: string;
@@ -60,7 +61,7 @@ function AccountFormDialog({
   onSaved: () => void;
 }) {
   const { toast } = useToast();
-  const [form, setForm] = useState({ name: "", accountNumber: "", initialBalance: "", notes: "" });
+  const [form, setForm] = useState({ name: "", accountNumber: "", initialBalance: "", heldBalance: "", notes: "" });
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -69,10 +70,11 @@ function AccountFormDialog({
         name: initial.name,
         accountNumber: initial.accountNumber ?? "",
         initialBalance: String(initial.initialBalance),
+        heldBalance: String(initial.heldBalance ?? 0),
         notes: initial.notes ?? "",
       });
     } else {
-      setForm({ name: "", accountNumber: "", initialBalance: "0", notes: "" });
+      setForm({ name: "", accountNumber: "", initialBalance: "0", heldBalance: "0", notes: "" });
     }
   }, [initial, open]);
 
@@ -92,6 +94,7 @@ function AccountFormDialog({
           name: form.name.trim(),
           accountNumber: form.accountNumber.trim() || null,
           initialBalance: parseInt(form.initialBalance || "0"),
+          heldBalance: parseInt(form.heldBalance || "0"),
           notes: form.notes.trim() || null,
         }),
       });
@@ -143,6 +146,22 @@ function AccountFormDialog({
             />
             {form.initialBalance && Number(form.initialBalance) > 0 && (
               <p className="text-xs text-muted-foreground">{fmt(Number(form.initialBalance))}</p>
+            )}
+          </div>
+          <div className="grid gap-1.5">
+            <Label>Saldo Ditahan (Rp)</Label>
+            <Input
+              type="text" inputMode="numeric"
+              placeholder="0"
+              value={form.heldBalance}
+              onChange={e => setForm(f => ({ ...f, heldBalance: e.target.value.replace(/\D/g, "") }))}
+              data-testid="input-held-balance"
+            />
+            <p className="text-xs text-muted-foreground">
+              Bagian saldo yang tidak bisa diambil. Jumlahnya akan mengurangi saldo tersedia.
+            </p>
+            {form.heldBalance && Number(form.heldBalance) > 0 && (
+              <p className="text-xs text-muted-foreground">{fmt(Number(form.heldBalance))}</p>
             )}
           </div>
           <div className="grid gap-1.5">
@@ -365,9 +384,11 @@ function LedgerPanel({
       </div>
 
       {/* Ringkasan saldo */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
         {[
           { label: "Saldo",          value: account.balance,        color: account.balance >= 0 ? "text-emerald-600" : "text-red-600" },
+          { label: "Saldo Ditahan",  value: account.heldBalance,     color: "text-amber-600" },
+          { label: "Saldo Tersedia", value: account.balance - account.heldBalance, color: account.balance >= account.heldBalance ? "text-emerald-600" : "text-red-600" },
           { label: "Saldo Awal",     value: account.initialBalance, color: "text-muted-foreground" },
           { label: "Total Masuk",    value: account.orderIncome + account.manualIn + account.financialIn, color: "text-emerald-600" },
           { label: "Total Keluar",   value: account.manualOut + account.financialOut,      color: "text-red-500" },
@@ -553,6 +574,8 @@ export default function RekeningPage() {
   };
 
   const totalBalance = accounts.reduce((s, a) => s + a.balance, 0);
+  const totalHeldBalance = accounts.reduce((s, a) => s + a.heldBalance, 0);
+  const totalAvailableBalance = totalBalance - totalHeldBalance;
   const totalIn = accounts.reduce((s, a) => s + a.orderIncome + a.manualIn + a.financialIn, 0);
   const totalOut = accounts.reduce((s, a) => s + a.manualOut + a.financialOut, 0);
 
@@ -572,9 +595,11 @@ export default function RekeningPage() {
 
       {/* ── Total ringkasan ── */}
       {accounts.length > 0 && (
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
           {[
             { label: "Total Saldo Semua Rekening", value: totalBalance, icon: Wallet,      color: totalBalance >= 0 ? "text-emerald-600" : "text-red-600", bg: "bg-emerald-100 dark:bg-emerald-900/30" },
+            { label: "Total Saldo Ditahan",        value: totalHeldBalance, icon: Wallet,  color: "text-amber-600", bg: "bg-amber-100 dark:bg-amber-900/30" },
+            { label: "Saldo Tersedia",             value: totalAvailableBalance, icon: Wallet, color: totalAvailableBalance >= 0 ? "text-emerald-600" : "text-red-600", bg: totalAvailableBalance >= 0 ? "bg-emerald-100 dark:bg-emerald-900/30" : "bg-red-100 dark:bg-red-900/30" },
             { label: "Total Masuk",                value: totalIn,      icon: ArrowDownLeft, color: "text-emerald-600", bg: "bg-emerald-100 dark:bg-emerald-900/30" },
             { label: "Total Keluar",               value: totalOut,     icon: ArrowUpRight,  color: "text-red-500",    bg: "bg-red-100 dark:bg-red-900/30" },
           ].map(s => (
@@ -646,7 +671,7 @@ export default function RekeningPage() {
                     </div>
                   </div>
 
-                  <div className="mt-3 pt-3 border-t grid grid-cols-3 gap-2 text-center">
+                  <div className="mt-3 pt-3 border-t grid grid-cols-2 sm:grid-cols-5 gap-2 text-center">
                     <div>
                       <p className="text-xs text-muted-foreground">Saldo</p>
                       <p className={cn("text-sm font-bold", acc.balance >= 0 ? "text-emerald-600" : "text-red-500")}>
@@ -654,12 +679,22 @@ export default function RekeningPage() {
                       </p>
                     </div>
                     <div>
+                      <p className="text-xs text-muted-foreground">Ditahan</p>
+                      <p className="text-sm font-medium text-amber-600">{fmt(acc.heldBalance)}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-muted-foreground">Tersedia</p>
+                      <p className={cn("text-sm font-medium", acc.balance - acc.heldBalance >= 0 ? "text-emerald-600" : "text-red-500")}>
+                        {fmt(acc.balance - acc.heldBalance)}
+                      </p>
+                    </div>
+                    <div>
                       <p className="text-xs text-muted-foreground">Masuk</p>
-                      <p className="text-sm font-medium text-emerald-600">{fmt(acc.orderIncome + acc.manualIn)}</p>
+                      <p className="text-sm font-medium text-emerald-600">{fmt(acc.orderIncome + acc.manualIn + acc.financialIn)}</p>
                     </div>
                     <div>
                       <p className="text-xs text-muted-foreground">Keluar</p>
-                      <p className="text-sm font-medium text-red-500">{fmt(acc.manualOut)}</p>
+                      <p className="text-sm font-medium text-red-500">{fmt(acc.manualOut + acc.financialOut)}</p>
                     </div>
                   </div>
 
