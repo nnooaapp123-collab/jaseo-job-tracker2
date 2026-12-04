@@ -368,7 +368,7 @@ function LedgerPanel({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="min-w-0 space-y-4">
       {/* Header ledger */}
       <div className="flex items-center justify-between">
         <div>
@@ -384,7 +384,7 @@ function LedgerPanel({
       </div>
 
       {/* Ringkasan saldo */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+      <div className="grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-3">
         {[
           { label: "Saldo",          value: account.balance,        color: account.balance >= 0 ? "text-emerald-600" : "text-red-600" },
           { label: "Saldo Ditahan",  value: account.heldBalance,     color: "text-amber-600" },
@@ -393,15 +393,15 @@ function LedgerPanel({
           { label: "Total Masuk",    value: account.orderIncome + account.manualIn + account.financialIn, color: "text-emerald-600" },
           { label: "Total Keluar",   value: account.manualOut + account.financialOut,      color: "text-red-500" },
         ].map(s => (
-          <div key={s.label} className="rounded-lg border bg-card px-3 py-2">
-            <p className="text-xs text-muted-foreground">{s.label}</p>
-            <p className={cn("text-sm font-bold", s.color)}>{fmt(s.value)}</p>
+          <div key={s.label} className="min-w-0 rounded-lg border bg-card px-3 py-2">
+            <p className="text-xs leading-snug text-muted-foreground">{s.label}</p>
+            <p className={cn("break-words text-sm font-bold tabular-nums", s.color)}>{fmt(s.value)}</p>
           </div>
         ))}
       </div>
 
       {/* Sub-rincian masuk */}
-      <div className="flex gap-2 text-xs text-muted-foreground flex-wrap">
+      <div className="flex min-w-0 flex-wrap gap-x-2 gap-y-1 text-xs text-muted-foreground">
         <span>Dari order: <span className="font-medium text-emerald-600">{fmt(account.orderIncome)}</span></span>
         <span>·</span>
         <span>Masuk manual: <span className="font-medium text-emerald-600">{fmt(account.manualIn)}</span></span>
@@ -413,12 +413,12 @@ function LedgerPanel({
 
       {/* Filter + tombol tambah */}
       <div className="space-y-2">
-        <div className="grid grid-cols-2 gap-2">
-          <div className="space-y-1">
+        <div className="grid min-w-0 grid-cols-2 gap-2">
+          <div className="min-w-0 space-y-1">
             <p className="text-xs text-muted-foreground">Dari tanggal</p>
             <Input type="date" className="h-8 text-sm" value={filterFrom} onChange={e => setFilterFrom(e.target.value)} />
           </div>
-          <div className="space-y-1">
+          <div className="min-w-0 space-y-1">
             <p className="text-xs text-muted-foreground">Sampai tanggal</p>
             <Input type="date" className="h-8 text-sm" value={filterTo} onChange={e => setFilterTo(e.target.value)} />
           </div>
@@ -580,7 +580,7 @@ export default function RekeningPage() {
   const totalOut = accounts.reduce((s, a) => s + a.manualOut + a.financialOut, 0);
 
   return (
-    <div className="p-4 sm:p-6 space-y-6 max-w-5xl mx-auto">
+    <div className="mx-auto min-w-0 w-full max-w-7xl space-y-6 p-4 sm:p-6">
 
       {/* ── Header ── */}
       <div className="flex items-center justify-between flex-wrap gap-3">
@@ -595,7 +595,7 @@ export default function RekeningPage() {
 
       {/* ── Total ringkasan ── */}
       {accounts.length > 0 && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 lg:gap-4">
           {[
             { label: "Total Saldo Semua Rekening", value: totalBalance, icon: Wallet,      color: totalBalance >= 0 ? "text-emerald-600" : "text-red-600", bg: "bg-emerald-100 dark:bg-emerald-900/30" },
             { label: "Total Saldo Ditahan",        value: totalHeldBalance, icon: Wallet,  color: "text-amber-600", bg: "bg-amber-100 dark:bg-amber-900/30" },
@@ -603,17 +603,15 @@ export default function RekeningPage() {
             { label: "Total Masuk",                value: totalIn,      icon: ArrowDownLeft, color: "text-emerald-600", bg: "bg-emerald-100 dark:bg-emerald-900/30" },
             { label: "Total Keluar",               value: totalOut,     icon: ArrowUpRight,  color: "text-red-500",    bg: "bg-red-100 dark:bg-red-900/30" },
           ].map(s => (
-            <Card key={s.label}>
-              <CardContent className="pt-5 pb-4">
-                <div className="flex items-start justify-between">
-                  <div>
-                    <p className="text-sm text-muted-foreground">{s.label}</p>
-                    <p className={cn("text-2xl font-bold mt-1", s.color)}>{fmt(s.value)}</p>
+            <Card key={s.label} className="min-w-0">
+              <CardContent className="flex min-h-[108px] items-start justify-between gap-3 p-4 sm:p-5">
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm leading-snug text-muted-foreground">{s.label}</p>
+                    <p className={cn("mt-2 break-words text-xl font-bold leading-tight tabular-nums sm:text-2xl", s.color)}>{fmt(s.value)}</p>
                   </div>
-                  <div className={cn("p-2 rounded-lg", s.bg)}>
+                  <div className={cn("mt-0.5 shrink-0 rounded-lg p-2.5", s.bg)}>
                     <s.icon className={cn("h-5 w-5", s.color)} />
                   </div>
-                </div>
               </CardContent>
             </Card>
           ))}
@@ -621,10 +619,13 @@ export default function RekeningPage() {
       )}
 
       {/* ── Two-panel layout (list + ledger) ── */}
-      <div className={cn("grid gap-4", selected ? "grid-cols-1 lg:grid-cols-5" : "grid-cols-1")}>
+      <div className={cn(
+        "grid min-w-0 gap-4",
+        selected ? "grid-cols-1 2xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]" : "grid-cols-1",
+      )}>
 
         {/* Daftar rekening */}
-        <div className={cn("space-y-3", selected ? "lg:col-span-2" : "")}>
+        <div className="min-w-0 space-y-3">
           {loading ? (
             <div className="flex justify-center py-16"><Loader2 className="h-8 w-8 animate-spin text-muted-foreground" /></div>
           ) : accounts.length === 0 ? (
@@ -671,35 +672,40 @@ export default function RekeningPage() {
                     </div>
                   </div>
 
-                  <div className="mt-3 pt-3 border-t grid grid-cols-2 sm:grid-cols-5 gap-2 text-center">
-                    <div>
+                  <div className={cn(
+                    "mt-3 grid min-w-0 gap-x-3 gap-y-4 border-t pt-3",
+                    selected
+                      ? "grid-cols-2 sm:grid-cols-3 2xl:grid-cols-2"
+                      : "grid-cols-2 sm:grid-cols-3 lg:grid-cols-5",
+                  )}>
+                    <div className="min-w-0 rounded-md bg-muted/40 px-3 py-2.5 sm:bg-transparent sm:px-0 sm:py-0">
                       <p className="text-xs text-muted-foreground">Saldo</p>
-                      <p className={cn("text-sm font-bold", acc.balance >= 0 ? "text-emerald-600" : "text-red-500")}>
+                      <p className={cn("break-words text-sm font-bold tabular-nums", acc.balance >= 0 ? "text-emerald-600" : "text-red-500")}>
                         {fmt(acc.balance)}
                       </p>
                     </div>
-                    <div>
+                    <div className="min-w-0 rounded-md bg-muted/40 px-3 py-2.5 sm:bg-transparent sm:px-0 sm:py-0">
                       <p className="text-xs text-muted-foreground">Ditahan</p>
-                      <p className="text-sm font-medium text-amber-600">{fmt(acc.heldBalance)}</p>
+                      <p className="break-words text-sm font-medium tabular-nums text-amber-600">{fmt(acc.heldBalance)}</p>
                     </div>
-                    <div>
+                    <div className="min-w-0 rounded-md bg-muted/40 px-3 py-2.5 sm:bg-transparent sm:px-0 sm:py-0">
                       <p className="text-xs text-muted-foreground">Tersedia</p>
-                      <p className={cn("text-sm font-medium", acc.balance - acc.heldBalance >= 0 ? "text-emerald-600" : "text-red-500")}>
+                      <p className={cn("break-words text-sm font-medium tabular-nums", acc.balance - acc.heldBalance >= 0 ? "text-emerald-600" : "text-red-500")}>
                         {fmt(acc.balance - acc.heldBalance)}
                       </p>
                     </div>
-                    <div>
+                    <div className="min-w-0 rounded-md bg-muted/40 px-3 py-2.5 sm:bg-transparent sm:px-0 sm:py-0">
                       <p className="text-xs text-muted-foreground">Masuk</p>
-                      <p className="text-sm font-medium text-emerald-600">{fmt(acc.orderIncome + acc.manualIn + acc.financialIn)}</p>
+                      <p className="break-words text-sm font-medium tabular-nums text-emerald-600">{fmt(acc.orderIncome + acc.manualIn + acc.financialIn)}</p>
                     </div>
-                    <div>
+                    <div className="min-w-0 rounded-md bg-muted/40 px-3 py-2.5 sm:bg-transparent sm:px-0 sm:py-0">
                       <p className="text-xs text-muted-foreground">Keluar</p>
-                      <p className="text-sm font-medium text-red-500">{fmt(acc.manualOut + acc.financialOut)}</p>
+                      <p className="break-words text-sm font-medium tabular-nums text-red-500">{fmt(acc.manualOut + acc.financialOut)}</p>
                     </div>
                   </div>
 
-                  <div className="mt-2 flex items-center justify-between">
-                    <p className="text-xs text-muted-foreground">
+                  <div className="mt-3 flex min-w-0 items-start justify-between gap-2 border-t border-border/70 pt-3">
+                    <p className="min-w-0 break-words text-xs leading-relaxed text-muted-foreground">
                       {acc.orderIncome > 0
                         ? `${fmt(acc.orderIncome)} dari order · ${fmt(acc.manualIn)} manual`
                         : acc.manualIn > 0 ? `${fmt(acc.manualIn)} masuk manual` : "Belum ada pemasukan"}
@@ -714,8 +720,8 @@ export default function RekeningPage() {
 
         {/* Panel ledger */}
         {selected && (
-          <Card className="lg:col-span-3">
-            <CardContent className="p-4">
+          <Card className="min-w-0 2xl:col-span-1">
+            <CardContent className="min-w-0 p-3 sm:p-4">
               <LedgerPanel
                 account={selected}
                 onClose={() => setSelected(null)}
